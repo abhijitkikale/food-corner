@@ -83,3 +83,28 @@ export function toSteps(text: string): string {
 }
 
 export const lines = (s: string) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
+
+/** The "Method / Instructions / Steps" section of a video description, if it has one. */
+export function methodFromDescription(desc: string): string {
+  if (!desc) return '';
+  const out: string[] = [];
+  let on = false;
+  let blanks = 0;
+  for (const raw of desc.split(/\r?\n/)) {
+    const l = raw.replace(/^[\s•\-–*▪●✔✅👉🔸🔹]+/u, '').trim();
+    if (!on) {
+      if (/^\W*(method|instructions?|directions?|steps?|preparation|procedure)\b/i.test(l)) {
+        on = true;
+        const rest = l.replace(/^\W*(method|instructions?|directions?|steps?|preparation|procedure)\W*/i, '').trim();
+        if (rest.length > 3) out.push(rest);
+      }
+      continue;
+    }
+    if (!l) { if (out.length && ++blanks > 1) break; continue; }
+    blanks = 0;
+    if (/^\W*(notes?|follow|subscribe|music|links?|timestamps?|chapters?|ingredients?|tools?|equipment|connect|social)\b/i.test(l)) break;
+    if (/https?:\/\/|^\d{1,2}:\d{2}/.test(l)) break;
+    out.push(l);
+  }
+  return out.slice(0, 60).join('\n');
+}

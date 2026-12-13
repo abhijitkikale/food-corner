@@ -12,8 +12,15 @@ Built with Expo (React Native) and Expo Router. One codebase runs on iPhone, And
 - Ingredients, equipment, method, notes, rating, favourites, "I cooked this"
 - **YouTube transcript to ingredients**: tap *Get transcript & ingredients*, untick anything wrong, add
 - Paste any caption or transcript (Facebook, Instagram, blogs) and extract ingredients from it
+- Method can be pulled from the transcript or description too
+- **Servings**: say how many people a recipe is for, then change it any time; every quantity (including "(240g)" notes) scales
+- **Flexible units**: kg, g, mg, l, ml, cups, bowls, katori, spoons, pinch and more, or type your own
+- **Marathi and Hindi ingredient names** (suggested automatically for common ingredients, always editable) with a language switch
+- **Multi-select filters** on the front page: category, cuisine, style, main ingredient, diet, difficulty, time
+- **Share a recipe as a pretty page** under your own name, choosing what goes in (video link, equipment, method, notes, languages). The recipe travels inside the link itself, so no server ever stores it
 - Cooking mode: tick-off lists, screen stays awake
-- Shopping list built from recipes
+- Shopping list built from recipes, scaled to the number of people
+- Installable on Android (Chrome: Install app) and iPhone (Safari: Share, Add to Home Screen), works offline
 - Delete has **Undo** instead of "are you sure?"
 - Light and dark mode, large touch targets, screen-reader labels
 - Backup by copy / paste

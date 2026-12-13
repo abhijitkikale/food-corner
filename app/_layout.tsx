@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StoreProvider, useStore } from '../src/store';
 import { radius, space, useTheme } from '../src/theme';
@@ -34,6 +34,7 @@ function Shell() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="recipe/[id]" options={{ title: '' }} />
         <Stack.Screen name="edit" options={{ presentation: 'modal', title: 'Recipe' }} />
+        <Stack.Screen name="s" options={{ headerShown: false }} />
       </Stack>
       <UndoBar />
     </>
@@ -41,6 +42,12 @@ function Shell() {
 }
 
 export default function Root() {
+  // Web only: a service worker makes the app installable (Chrome / Android "Install app") and lets it open offline.
+  useEffect(() => {
+    if (Platform.OS === 'web' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/food-corner/sw.js', { scope: '/food-corner/' }).catch(() => {});
+    }
+  }, []);
   return (
     <SafeAreaProvider>
       <StoreProvider>

@@ -4,14 +4,16 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { emptyFilters, FilterKey, Filters, FilterSheet, countFilters, timeMax, TIME_OPTIONS } from '../../src/components/FilterSheet';
 import { Banner, Btn, Chip, Pill } from '../../src/components/ui';
+import { DIETS } from '../../src/lib/presets';
 import { pickPhoto } from '../../src/lib/photo';
 import { sourceOf, thumbOf } from '../../src/lib/youtube';
 import { useStore } from '../../src/store';
 import { radius, serif, space, tintFor, useTheme } from '../../src/theme';
 import { Recipe } from '../../src/types';
 
-type Dim = 'category' | 'cuisine' | 'style';
+const DIMS: FilterKey[] = ['category', 'cuisine', 'style', 'main', 'diet', 'difficulty', 'time'];
 
 export default function Recipes() {
   const t = useTheme();
@@ -20,22 +22,47 @@ export default function Recipes() {
   const cols = width > 1000 ? 3 : width > 640 ? 2 : 1;
   const [q, setQ] = useState('');
   const [fav, setFav] = useState(false);
-  const [f, setF] = useState<Partial<Record<Dim, string>>>({});
+  const [f, setF] = useState<Filters>(emptyFilters());
+  const [sheet, setSheet] = useState(false);
 
-  const used = (d: Dim) => [...new Set(recipes.map((r) => r[d]).filter(Boolean))].sort();
+  const matches = (r: Recipe, flt: Filters, skip?: FilterKey) =>
+    DIMS.every((k) => {
+      if (k === skip) return true;
+      const sel = flt[k];
+      if (!sel.length) return true;
+      if (k === 'diet') return sel.every((d) => r.diet.includes(d)); // diet tags must all match
+      if (k === 'time') return r.time > 0 && r.time <= timeMax(sel[0]);
+      return sel.includes(r[k] as string);
+    });
+
   const list = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return recipes
-      .filter((r) => (!fav || r.fav) && (['category', 'cuisine', 'style'] as Dim[]).every((d) => !f[d] || r[d] === f[d]))
+      .filter((r) => (!fav || r.fav) && matches(r, f))
       .filter((r) => {
         if (!words.length) return true;
-        const hay = [r.title, r.category, r.cuisine, r.style, r.main, r.ingredients, r.notes, r.from, r.tags.join(' '), r.diet.join(' ')].join(' ').toLowerCase();
+        const names = r.items.map((i) => `${i.n} ${i.mr || ''} ${i.hi || ''}`).join(' ');
+        const hay = [r.title, r.category, r.cuisine, r.style, r.main, names, r.notes, r.from, r.tags.join(' '), r.diet.join(' ')].join(' ').toLowerCase();
         return words.every((w) => hay.includes(w));
       })
       .sort((a, b) => b.added - a.added);
   }, [recipes, q, fav, f]);
 
-  const toggle = (d: Dim, v: string) => setF((c) => ({ ...c, [d]: c[d] === v ? undefined : v }));
+  const options = useMemo(() => {
+    const used = (k: 'category' | 'cuisine' | 'style' | 'main' | 'difficulty') => [...new Set(recipes.map((r) => r[k]).filter(Boolean))].sort();
+    return {
+      category: used('category'), cuisine: used('cuisine'), style: used('style'), main: used('main'),
+      diet: DIETS.filter((d) => recipes.some((r) => r.diet.includes(d))),
+      difficulty: ['Easy', 'Medium', 'Hard'].filter((d) => recipes.some((r) => r.difficulty === d)),
+      time: recipes.some((r) => r.time > 0) ? TIME_OPTIONS : [],
+    } as Record<FilterKey, string[]>;
+  }, [recipes]);
+  // counts show what you would get by adding that option to the other active filters
+  const counts = (k: FilterKey, v: string) => recipes.filter((r) => matches(r, f, k) && (k === 'diet' ? r.diet.includes(v) : (r[k as 'category'] as string) === v)).length;
+
+  const active = DIMS.flatMap((k) => f[k].map((v) => ({ k, v })));
+  const remove = (k: FilterKey, v: string) => setF((c) => ({ ...c, [k]: c[k].filter((x) => x !== v) }));
+  const nActive = countFilters(f) + (fav ? 1 : 0);
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -66,8 +93,17 @@ export default function Recipes() {
       </Banner>
       {recipes.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, minHeight: 68 }} contentContainerStyle={{ gap: space.s, paddingHorizontal: space.l, paddingVertical: space.m, alignItems: 'center' }}>
-          <Chip label="Favourites" on={fav} onPress={() => setFav(!fav)} />
-          {(['category', 'cuisine', 'style'] as Dim[]).flatMap((d) => used(d).map((v) => <Chip key={d + v} label={v} on={f[d] === v} onPress={() => toggle(d, v)} />))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Filters, ${nActive} active`}
+            onPress={() => setSheet(true)}
+            style={({ pressed }) => [{ minHeight: 36, paddingHorizontal: space.m, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.accent, opacity: pressed ? 0.8 : 1 }]}>
+            <Ionicons name="options-outline" size={18} color={t.onAccent} />
+            <Text style={{ color: t.onAccent, fontWeight: '700' }}>Filters{nActive ? ` · ${nActive}` : ''}</Text>
+          </Pressable>
+          <Chip label="★ Favourites" on={fav} onPress={() => setFav(!fav)} />
+          {active.map(({ k, v }) => <Chip key={k + v} on label={`${v}  ✕`} onPress={() => remove(k, v)} />)}
+          {nActive > 0 ? <Chip label="Clear all" onPress={() => { setF(emptyFilters()); setFav(false); }} /> : null}
         </ScrollView>
       )}
 
@@ -89,6 +125,8 @@ export default function Recipes() {
           renderItem={({ item }) => <Card r={item} />}
         />
       )}
+
+      <FilterSheet visible={sheet} onClose={() => setSheet(false)} filters={f} setFilters={setF} options={options} counts={counts} total={list.length} />
 
       <Pressable
         accessibilityRole="button"

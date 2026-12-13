@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Recipe, ShopItem } from './types';
 import { isHttpUrl, validApi } from './lib/youtube';
+import { Ing, itemsToText, parseLines } from './lib/ingredients';
 
 const K_REC = 'foodcorner.recipes.v1';
 const K_SHOP = 'foodcorner.shop.v1';
@@ -14,11 +15,22 @@ const str = (v: unknown, max = 5000) => (typeof v === 'string' ? v.slice(0, max)
 const num = (v: unknown, max = 100000) => (typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(max, v)) : 0);
 const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 30).map((x) => x.slice(0, 60)) : []);
 
+const cleanItems = (v: unknown): Ing[] =>
+  (Array.isArray(v) ? v : []).slice(0, 120).filter((i) => i && typeof i === 'object').map((i: any) => {
+    const o: Ing = { q: str(i.q, 20), u: str(i.u, 24), n: str(i.n, 200) };
+    const mr = str(i.mr, 200), hi = str(i.hi, 200);
+    if (mr) o.mr = mr;
+    if (hi) o.hi = hi;
+    return o;
+  }).filter((i) => i.n || i.q);
+
 /** Defensive parse: anything that comes from storage or a pasted backup is untrusted. */
 export function sanitizeRecipe(x: any): Recipe | null {
   if (!x || typeof x !== 'object') return null;
   const link = str(x.link, 2000);
   const diff = x.difficulty === 'Easy' || x.difficulty === 'Medium' || x.difficulty === 'Hard' ? x.difficulty : '';
+  let items = cleanItems(x.items);
+  if (!items.length && typeof x.ingredients === 'string') items = parseLines(str(x.ingredients, 20000)); // older recipes / backups
   return {
     id: str(x.id, 40) || newId(),
     added: num(x.added, 8.64e15) || Date.now(),
@@ -27,7 +39,7 @@ export function sanitizeRecipe(x: any): Recipe | null {
     category: str(x.category, 60), cuisine: str(x.cuisine, 60), style: str(x.style, 60), main: str(x.main, 60),
     diet: strs(x.diet), tags: strs(x.tags),
     time: num(x.time, 10000), servings: num(x.servings, 1000), difficulty: diff,
-    ingredients: str(x.ingredients, 20000), equipment: str(x.equipment, 5000), steps: str(x.steps, 50000),
+    items, ingredients: itemsToText(items), equipment: str(x.equipment, 5000), steps: str(x.steps, 50000),
     notes: str(x.notes, 10000), transcript: str(x.transcript, 200000), from: str(x.from, 100),
     fav: x.fav === true, rating: Math.min(5, Math.round(num(x.rating, 5))), cooked: num(x.cooked, 100000),
   };

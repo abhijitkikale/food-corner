@@ -1,3 +1,5 @@
+import type { Ing } from './lib/ingredients';
+
 export type Recipe = {
   id: string;
   added: number;
@@ -12,6 +14,8 @@ export type Recipe = {
   time: number;
   servings: number;
   difficulty: '' | 'Easy' | 'Medium' | 'Hard';
+  /** Structured ingredients. `ingredients` is a plain-text copy kept for search and old backups. */
+  items: Ing[];
   ingredients: string;
   equipment: string;
   steps: string;
