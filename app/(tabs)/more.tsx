@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Banner, Btn, Chip, H, Input } from '../../src/components/ui';
 import { Image } from 'expo-image';
@@ -48,6 +48,20 @@ export default function More() {
         <View style={{ flexDirection: 'row', gap: space.s, flexWrap: 'wrap' }}>
           <Btn kind="outline" icon="copy-outline" label="Copy backup" onPress={async () => { await Clipboard.setStringAsync(exportJson()); setMsg('Backup copied to clipboard.'); }} />
         </View>
+        {Platform.OS === 'web' ? (
+          <Btn kind="outline" icon="document-outline" label="Import recipes from a file" style={{ marginTop: space.m }} onPress={() => {
+            const el = document.createElement('input');
+            el.type = 'file';
+            el.accept = '.json,application/json';
+            el.onchange = async () => {
+              const f = el.files?.[0];
+              if (!f) return;
+              if (f.size > 8 * 1024 * 1024) { setMsg('That file is too big to be a recipe backup.'); return; }
+              try { const n = importJson(await f.text()); setMsg(n ? `Added ${n} recipe${n === 1 ? '' : 's'} from the file.` : 'Nothing new to add: these recipes are already here.'); } catch { setMsg('That doesn’t look like a Food Corner recipe file.'); }
+            };
+            el.click();
+          }} />
+        ) : null}
         <Input multiline value={paste} onChangeText={setPaste} placeholder="Paste a backup here to restore" autoCapitalize="none" autoCorrect={false} style={{ marginTop: space.m, minHeight: 90 }} />
         <Btn kind="outline" label="Restore from pasted backup" style={{ marginTop: space.s }} onPress={() => {
           try { const n = importJson(paste); setMsg(`Restored ${n} new recipe${n === 1 ? '' : 's'}.`); setPaste(''); } catch { setMsg('That doesn’t look like a Food Corner backup.'); }
