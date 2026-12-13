@@ -120,13 +120,13 @@ function EditForm() {
                 <Text style={{ color: t.ink, fontWeight: '700' }}>Found {panel.items.length} possible ingredients</Text>
                 <Text style={{ color: t.ink, fontSize: 13 }}>Quantity, unit and name are already split. Untick or fix anything wrong.</Text>
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: space.s, paddingLeft: 34 }}>
-                  <Text style={{ width: 56, color: t.ink, fontSize: 12, fontWeight: '700' }}>Qty</Text>
-                  <Text style={{ width: 72, color: t.ink, fontSize: 12, fontWeight: '700' }}>Unit</Text>
+                  <Text style={{ width: 48, color: t.ink, fontSize: 12, fontWeight: '700' }}>Qty</Text>
+                  <Text style={{ width: 62, color: t.ink, fontSize: 12, fontWeight: '700' }}>Unit</Text>
                   <Text style={{ flex: 1, color: t.ink, fontSize: 12, fontWeight: '700' }}>Ingredient</Text>
                 </View>
                 {panel.items.map((x, i) => {
                   const upd = (patch: Partial<Item>) => setPanel((p) => p && { ...p, items: p.items!.map((y, k) => (k === i ? { ...y, ...patch } : y)) });
-                  const cell = { minHeight: 44, paddingHorizontal: 8, fontSize: 15 } as const;
+                  const cell = { minHeight: 44, paddingHorizontal: 6, fontSize: 15 } as const;
                   return (
                     <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
                       <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: x.on }} accessibilityLabel={`Use ${x.n}`} onPress={() => upd({ on: !x.on })} style={{ width: 28, height: 44, alignItems: 'center', justifyContent: 'center' }}>
@@ -134,9 +134,9 @@ function EditForm() {
                           {x.on ? <Text style={{ color: t.onAccent, fontWeight: '800', fontSize: 14 }}>✓</Text> : null}
                         </View>
                       </Pressable>
-                      <Input accessibilityLabel="Quantity" value={x.q} onChangeText={(v) => upd({ q: v })} style={[cell, { width: 56 }]} />
-                      <Input accessibilityLabel="Unit" value={x.u} onChangeText={(v) => upd({ u: v })} style={[cell, { width: 72 }]} />
-                      <Input accessibilityLabel="Ingredient" value={x.n} onChangeText={(v) => upd({ n: v })} style={[cell, { flex: 1, minWidth: 80 }]} />
+                      <Input accessibilityLabel="Quantity" value={x.q} onChangeText={(v) => upd({ q: v })} style={[cell, { width: 48, textAlign: 'center' }]} />
+                      <Input accessibilityLabel="Unit" value={x.u} onChangeText={(v) => upd({ u: v })} style={[cell, { width: 62 }]} />
+                      <Input accessibilityLabel="Ingredient" multiline value={x.n} onChangeText={(v) => upd({ n: v })} style={[cell, { flex: 1, minWidth: 90, minHeight: x.n.length > 16 ? 64 : 44, paddingTop: 10 }]} />
                     </View>
                   );
                 })}

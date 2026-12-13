@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Banner, Btn, Check, Chip, H, Panel, Pill } from '../src/components/ui';
 import { lines } from '../src/lib/extract';
-import { Lang, LANGS, nameIn, scaled } from '../src/lib/ingredients';
+import { fmtLine, Lang, LANGS, nameIn, scaled } from '../src/lib/ingredients';
 import { decodeShared } from '../src/lib/share';
 import { isHttpUrl } from '../src/lib/youtube';
 import { newId, sanitizeRecipe, useStore } from '../src/store';
@@ -96,7 +96,7 @@ export default function Shared() {
               <Panel tint={t.mint}>
                 {r.items.map((it, i) => {
                   const s = scaled(it, f);
-                  return <Check key={'i' + i} label={[s.q, s.u, nameIn(it, lang, f)].filter(Boolean).join(' ')} on={!!ticked['i' + i]} onPress={() => setTicked((c) => ({ ...c, ['i' + i]: !c['i' + i] }))} />;
+                  return <Check key={'i' + i} label={fmtLine(s.q, s.u, nameIn(it, lang, f))} on={!!ticked['i' + i]} onPress={() => setTicked((c) => ({ ...c, ['i' + i]: !c['i' + i] }))} />;
                 })}
               </Panel>
             </>

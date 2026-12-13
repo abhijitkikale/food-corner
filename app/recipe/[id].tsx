@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { ShareSheet } from '../../src/components/ShareSheet';
 import { Btn, Check, Chip, H, Panel, Pill } from '../../src/components/ui';
-import { ingText, Lang, LANGS, nameIn, scaled } from '../../src/lib/ingredients';
+import { fmtLine, ingText, Lang, LANGS, nameIn, scaled } from '../../src/lib/ingredients';
 import { lines } from '../../src/lib/extract';
 import { isHttpUrl, sourceOf, thumbOf } from '../../src/lib/youtube';
 import { useStore } from '../../src/store';
@@ -93,7 +93,7 @@ export default function Detail() {
               <Panel tint={t.mint}>
                 {r.items.map((it, i) => {
                   const s = scaled(it, f);
-                  return <Check key={'i' + i} label={[s.q, s.u, nameIn(it, lang, f)].filter(Boolean).join(' ')} on={!!ticked['i' + i]} onPress={() => tick('i' + i)} />;
+                  return <Check key={'i' + i} label={fmtLine(s.q, s.u, nameIn(it, lang, f))} on={!!ticked['i' + i]} onPress={() => tick('i' + i)} />;
                 })}
               </Panel>
               <Btn kind="outline" icon="cart-outline" label={added ? `Added for ${people || 'these'} people` : `Add to shopping list${people ? ` (for ${people})` : ''}`} style={{ marginTop: space.m, alignSelf: 'flex-start' }}

@@ -104,20 +104,46 @@ export function scaleParen(name: string, f: number): string {
 }
 export const nameIn = (i: Ing, lang: Lang, f = 1) => scaleParen((lang === 'mr' && i.mr) || (lang === 'hi' && i.hi) || i.n, f);
 
+/** "2 cup flour", or "Salt, to taste" when there is no quantity. */
+export const fmtLine = (q: string, u: string, n: string): string =>
+  !q && u === 'to taste' ? `${n}, to taste` : [q, u, n].filter(Boolean).join(' ');
 export function ingText(i: Ing, f = 1, lang: Lang = 'en'): string {
   const { q, u } = scaled(i, f);
-  return [q, u, nameIn(i, lang, f)].filter(Boolean).join(' ');
+  return fmtLine(q, u, nameIn(i, lang, f));
 }
 export const itemsToText = (items: Ing[]) => items.map((i) => ingText(i)).join('\n');
 
 const NUM_RE = '(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:[.,]\\d+)?(?:\\s*[-–]\\s*\\d+(?:[.,]\\d+)?)?|[¼½¾⅓⅔⅛]|\\d+\\s*[¼½¾⅓⅔⅛])';
 const LINE_RE = new RegExp('^\\s*(' + NUM_RE + ')\\s*([A-Za-z]+\\.?)?\\s*(.*)$');
 
+const NO_QTY_RE = /^(?:as\s+(?:required|needed|per\s+taste)|to\s+taste|as\s+you\s+like|optional)\b\s*(.*)$/i;
+
+/** Name-first lines, common in video descriptions: "Oil: 1 tbsp", "Prawns: 25 medium sized", "Salt: As required". */
+function parseNameFirst(raw: string): Ing | null {
+  const m = raw.match(/^(.+?)\s*(?::|\s[-–—]\s)\s*(.+)$/);
+  if (!m) return null;
+  const name = m[1].trim().replace(/[:\-–—]+$/, '').trim();
+  const rest = m[2].trim();
+  if (!name || name.length > 80) return null;
+  const join = (extra: string) => {
+    const e = extra.trim().replace(/^of\s+/i, '');
+    return (e ? (e.startsWith('(') ? `${name} ${e}` : `${name} (${e})`) : name).slice(0, 200);
+  };
+  const free = rest.match(NO_QTY_RE);
+  if (free) return { q: '', u: /^optional/i.test(rest) ? '' : 'to taste', n: join(/^optional/i.test(rest) ? 'optional' : free[1]) };
+  const q = rest.match(LINE_RE);
+  if (!q) return null;
+  const word = (q[2] || '').replace(/\.$/, '').toLowerCase();
+  const unit = UNIT_ALIASES[word];
+  if (unit) return { q: q[1].trim(), u: unit, n: join(q[3]) };
+  return { q: q[1].trim(), u: '', n: join(`${q[2] || ''} ${q[3]}`) };
+}
+
 /** "2 cups all-purpose flour (240g)" -> { q:'2', u:'cup', n:'all-purpose flour (240g)' } */
 export function parseLine(line: string): Ing {
   const raw = line.trim().replace(/^[-•*]\s*/, '');
   const m = raw.match(LINE_RE);
-  if (!m) return { q: '', u: '', n: raw.slice(0, 200) };
+  if (!m) return parseNameFirst(raw) ?? { q: '', u: '', n: raw.slice(0, 200) };
   const word = (m[2] || '').replace(/\.$/, '').toLowerCase();
   const unit = UNIT_ALIASES[word];
   if (unit) return { q: m[1].trim(), u: unit, n: m[3].replace(/^of\s+/i, '').trim().slice(0, 200) };
