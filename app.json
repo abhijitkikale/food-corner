@@ -11,7 +11,7 @@
     "android": {
       "package": "app.foodcorner.recipes",
       "adaptiveIcon": {
-        "backgroundColor": "#B83A18",
+        "backgroundColor": "#C2255C",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

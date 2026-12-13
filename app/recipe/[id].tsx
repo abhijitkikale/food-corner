@@ -4,11 +4,11 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Linking, Platform, ScrollView, Share, Text, View, Pressable } from 'react-native';
-import { Btn, Check, H, Pill } from '../../src/components/ui';
+import { Btn, Check, H, Panel, Pill } from '../../src/components/ui';
 import { lines } from '../../src/lib/extract';
 import { isHttpUrl, sourceOf, thumbOf } from '../../src/lib/youtube';
 import { useStore } from '../../src/store';
-import { radius, serif, space, useTheme } from '../../src/theme';
+import { radius, serif, space, tintFor, useTheme } from '../../src/theme';
 
 export default function Detail() {
   useKeepAwake(); // screen stays on while cooking
@@ -31,7 +31,7 @@ export default function Detail() {
     <>
       <Stack.Screen options={{ headerRight: () => <Btn kind="plain" label="Edit" onPress={() => router.push({ pathname: '/edit', params: { id: r.id } })} /> }} />
       <ScrollView contentContainerStyle={{ paddingBottom: 80 }}>
-        {img ? <Image source={{ uri: img }} style={{ height: 220, width: '100%' }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
+        {img ? <Image source={{ uri: img }} style={{ height: 220, width: '100%', borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
         <View style={{ padding: space.l, maxWidth: 800, width: '100%', alignSelf: 'center' }}>
           <Text accessibilityRole="header" style={{ fontFamily: serif, fontSize: 30, lineHeight: 36, fontWeight: '700', color: t.ink }}>{r.title}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: space.m }}>
@@ -46,7 +46,7 @@ export default function Detail() {
           <View style={{ flexDirection: 'row', marginTop: space.s }} accessibilityLabel={`Rating ${r.rating} of 5`}>
             {[1, 2, 3, 4, 5].map((n) => (
               <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} star`} onPress={() => { buzz(); patch(r.id, { rating: r.rating === n ? 0 : n }); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 28, color: r.rating >= n ? t.accent : t.line }}>★</Text>
+                <Text style={{ fontSize: 28, color: r.rating >= n ? t.accent : t.mute }}>★</Text>
               </Pressable>
             ))}
           </View>
@@ -58,16 +58,16 @@ export default function Detail() {
             <Btn kind="outline" icon="share-outline" label="Share" onPress={share} />
           </View>
 
-          {eq.length > 0 && (<><H>Equipment</H>{eq.map((x, i) => <Check key={'e' + i} label={x} on={!!ticked['e' + i]} onPress={() => tick('e' + i)} />)}</>)}
+          {eq.length > 0 && (<><H>Equipment</H><Panel tint={t.butter}>{eq.map((x, i) => <Check key={'e' + i} label={x} on={!!ticked['e' + i]} onPress={() => tick('e' + i)} />)}</Panel></>)}
           {ing.length > 0 && (
             <>
               <H>Ingredients</H>
-              {ing.map((x, i) => <Check key={'i' + i} label={x} on={!!ticked['i' + i]} onPress={() => tick('i' + i)} />)}
+              <Panel tint={t.mint}>{ing.map((x, i) => <Check key={'i' + i} label={x} on={!!ticked['i' + i]} onPress={() => tick('i' + i)} />)}</Panel>
               <Btn kind="outline" icon="cart-outline" label={added ? 'Added to shopping list' : 'Add to shopping list'} style={{ marginTop: space.m, alignSelf: 'flex-start' }} onPress={() => { addShop(ing, r.title); setAdded(true); }} />
             </>
           )}
-          {r.steps ? (<><H>Method</H><Text style={{ color: t.ink, fontSize: 16, lineHeight: 24 }}>{r.steps}</Text></>) : null}
-          {r.notes ? (<><H>My notes</H><Text style={{ color: t.ink, fontSize: 16, lineHeight: 24 }}>{r.notes}</Text></>) : null}
+          {r.steps ? (<><H>Method</H><Panel tint={t.lilac} style={{ paddingVertical: space.m }}><Text style={{ color: t.ink, fontSize: 16, lineHeight: 24 }}>{r.steps}</Text></Panel></>) : null}
+          {r.notes ? (<><H>My notes</H><Panel tint={t.peach} style={{ paddingVertical: space.m }}><Text style={{ color: t.ink, fontSize: 16, lineHeight: 24 }}>{r.notes}</Text></Panel></>) : null}
           {r.transcript ? (
             <>
               <Btn kind="plain" label={showT ? 'Hide transcript' : 'Show saved transcript'} onPress={() => setShowT(!showT)} style={{ alignSelf: 'flex-start', marginTop: space.l }} />

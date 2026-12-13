@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Btn, H, Input } from '../../src/components/ui';
+import { Banner, Btn, H, Input } from '../../src/components/ui';
 import { Image } from 'expo-image';
 import { pickPhoto } from '../../src/lib/photo';
 import { useStore } from '../../src/store';
@@ -18,8 +18,12 @@ export default function More() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: space.l, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={{ fontFamily: serif, fontSize: 32, fontWeight: '700', color: t.ink }}>More</Text>
-        <Text style={{ color: t.mute, marginTop: space.s }}>{recipes.length} recipes saved on this device. Nothing is uploaded anywhere.</Text>
+        <View style={{ marginHorizontal: -space.l, marginBottom: space.s }}>
+          <Banner tint={t.mint}>
+            <Text accessibilityRole="header" style={{ fontFamily: serif, fontSize: 32, fontWeight: '700', color: t.ink }}>More</Text>
+            <Text style={{ color: t.ink, marginTop: space.xs }}>{recipes.length} recipes saved on this device. Nothing is uploaded anywhere.</Text>
+          </Banner>
+        </View>
 
         <H>Profile</H>
         <Text style={{ color: t.mute, marginBottom: space.m }}>Your name and photo show on the home screen. They stay on this device only.</Text>

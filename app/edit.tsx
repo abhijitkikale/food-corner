@@ -84,7 +84,7 @@ export default function Edit() {
         <Btn kind="outline" icon="sparkles-outline" label={busy ? 'Working…' : 'Get transcript & ingredients'} disabled={busy} onPress={getTranscript} style={{ marginTop: space.m }} />
 
         {panel && (
-          <View accessibilityLiveRegion="polite" style={{ marginTop: space.m, padding: space.m, borderRadius: radius.m, borderWidth: 1, borderColor: t.line, backgroundColor: t.card }}>
+          <View accessibilityLiveRegion="polite" style={{ marginTop: space.m, padding: space.m, borderRadius: radius.m, borderWidth: 1, borderColor: 'transparent', backgroundColor: t.mint }}>
             {panel.msg ? <Text style={{ color: t.ink }}>{panel.msg}</Text> : null}
             {panel.items ? (
               <>

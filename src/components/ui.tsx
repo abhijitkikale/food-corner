@@ -34,7 +34,7 @@ export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPr
       accessibilityRole="button"
       accessibilityState={{ selected: !!on }}
       onPress={onPress}
-      style={({ pressed }) => [s.chip, { backgroundColor: on ? t.accent : t.chip, opacity: pressed ? 0.7 : 1 }]}>
+      style={({ pressed }) => [s.chip, { backgroundColor: on ? t.accent : t.chip, borderColor: on ? t.accent : t.line, opacity: pressed ? 0.7 : 1 }]}>
       <Text style={[s.chipText, { color: on ? t.onAccent : t.ink }]}>{label}</Text>
     </Pressable>
   );
@@ -43,8 +43,8 @@ export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPr
 export function Pill({ text, tone }: { text: string; tone?: 'ok' }) {
   const t = useTheme();
   return (
-    <View style={[s.pill, { backgroundColor: tone === 'ok' ? t.chip : t.accentSoft }]}>
-      <Text style={[s.pillText, { color: tone === 'ok' ? t.ok : t.accent }]}>{text}</Text>
+    <View style={[s.pill, { backgroundColor: t.glass }]}>
+      <Text style={[s.pillText, { color: tone === 'ok' ? t.ok : t.ink }]}>{text}</Text>
     </View>
   );
 }
@@ -80,13 +80,28 @@ export function Check({ label, sub, on, onPress, plain }: { label: string; sub?:
 
 export const H = ({ children }: { children: string }) => {
   const t = useTheme();
-  return <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 18, fontWeight: '700', marginTop: space.xl, marginBottom: space.s }}>{children}</Text>;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.xl, marginBottom: space.s }}>
+      <View style={{ width: 6, height: 22, borderRadius: 3, backgroundColor: t.accent }} />
+      <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 19, fontWeight: '700' }}>{children}</Text>
+    </View>
+  );
 };
+
+/** A soft pastel surface. Always holds dark ink text. */
+export function Panel({ tint, children, style }: { tint: string; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[{ backgroundColor: tint, borderRadius: radius.l, paddingHorizontal: space.l, paddingVertical: space.s }, style]}>{children}</View>;
+}
+
+/** Rounded pastel header block used at the top of each tab. */
+export function Banner({ tint, children }: { tint: string; children: React.ReactNode }) {
+  return <View style={{ backgroundColor: tint, borderRadius: radius.xl, padding: space.l, marginHorizontal: space.l, marginTop: space.s }}>{children}</View>;
+}
 
 const s = StyleSheet.create({
   btn: { minHeight: 48, paddingHorizontal: space.l, borderRadius: radius.m, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s },
   btnText: { fontSize: 16, fontWeight: '600' },
-  chip: { minHeight: 36, paddingHorizontal: space.m, borderRadius: radius.pill, justifyContent: 'center' },
+  chip: { minHeight: 36, paddingHorizontal: space.m, borderRadius: radius.pill, justifyContent: 'center', borderWidth: 1 },
   chipText: { fontSize: 14, fontWeight: '500' },
   pill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill },
   pillText: { fontSize: 12, fontWeight: '600' },

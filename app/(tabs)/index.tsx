@@ -4,11 +4,11 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Btn, Chip, Pill } from '../../src/components/ui';
+import { Banner, Btn, Chip, Pill } from '../../src/components/ui';
 import { pickPhoto } from '../../src/lib/photo';
 import { sourceOf, thumbOf } from '../../src/lib/youtube';
 import { useStore } from '../../src/store';
-import { radius, serif, space, useTheme } from '../../src/theme';
+import { radius, serif, space, tintFor, useTheme } from '../../src/theme';
 import { Recipe } from '../../src/types';
 
 type Dim = 'category' | 'cuisine' | 'style';
@@ -39,7 +39,7 @@ export default function Recipes() {
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <View style={{ paddingHorizontal: space.l, paddingTop: space.m }}>
+      <Banner tint={t.rose}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
           <Pressable
             accessibilityRole="button"
@@ -55,21 +55,21 @@ export default function Recipes() {
             )}
           </Pressable>
           <View style={{ flex: 1 }}>
-            {profile.name ? <Text style={{ color: t.accent, fontSize: 14, fontWeight: '600', letterSpacing: 0.4 }}>{`${profile.name}’s`.toUpperCase()}</Text> : null}
+            {profile.name ? <Text style={{ color: t.ink, fontSize: 14, fontWeight: '600', letterSpacing: 0.4 }}>{`${profile.name}’s`.toUpperCase()}</Text> : null}
             <Text accessibilityRole="header" style={{ fontFamily: serif, fontSize: 32, lineHeight: 38, fontWeight: '700', color: t.ink }}>Food Corner</Text>
           </View>
         </View>
-        <View style={[s.search, { backgroundColor: t.card, borderColor: t.line }]}>
-          <Ionicons name="search" size={18} color={t.mute} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Search recipes, ingredients, tags" placeholderTextColor={t.mute} style={{ flex: 1, color: t.ink, fontSize: 16, minHeight: 44 }} returnKeyType="search" autoCorrect={false} />
+        <View style={[s.search, { backgroundColor: '#FFFFFF', borderColor: 'transparent' }]}>
+          <Ionicons name="search" size={18} color="#5E5578" />
+          <TextInput value={q} onChangeText={setQ} placeholder="Search recipes, ingredients, tags" placeholderTextColor="#5E5578" style={{ flex: 1, color: '#2B2140', fontSize: 16, minHeight: 44 }} returnKeyType="search" autoCorrect={false} />
         </View>
-        {recipes.length > 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s, paddingVertical: space.m }}>
-            <Chip label="Favourites" on={fav} onPress={() => setFav(!fav)} />
-            {(['category', 'cuisine', 'style'] as Dim[]).flatMap((d) => used(d).map((v) => <Chip key={d + v} label={v} on={f[d] === v} onPress={() => toggle(d, v)} />))}
-          </ScrollView>
-        )}
-      </View>
+      </Banner>
+      {recipes.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, minHeight: 68 }} contentContainerStyle={{ gap: space.s, paddingHorizontal: space.l, paddingVertical: space.m, alignItems: 'center' }}>
+          <Chip label="Favourites" on={fav} onPress={() => setFav(!fav)} />
+          {(['category', 'cuisine', 'style'] as Dim[]).flatMap((d) => used(d).map((v) => <Chip key={d + v} label={v} on={f[d] === v} onPress={() => toggle(d, v)} />))}
+        </ScrollView>
+      )}
 
       {ready && recipes.length === 0 ? (
         <View style={s.empty}>
@@ -109,12 +109,14 @@ function Card({ r }: { r: Recipe }) {
       accessibilityRole="button"
       accessibilityLabel={r.title}
       onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: r.id } })}
-      style={({ pressed }) => [s.card, { backgroundColor: t.card, borderColor: t.line, opacity: pressed ? 0.85 : 1 }]}>
+      style={({ pressed }) => [s.card, { backgroundColor: tintFor(r.category || r.cuisine || r.title, t), opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] }]}>
       {img ? (
         <Image source={{ uri: img }} style={s.thumb} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />
       ) : (
-        <View style={[s.thumb, { backgroundColor: t.accentSoft, alignItems: 'center', justifyContent: 'center' }]}>
-          <Text style={{ fontFamily: serif, fontSize: 56, color: t.accent }}>{(r.title[0] || '?').toUpperCase()}</Text>
+        <View style={[s.thumb, { height: 110, alignItems: 'center', justifyContent: 'center' }]}>
+          <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: t.glass, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: serif, fontSize: 38, color: t.ink }}>{(r.title[0] || '?').toUpperCase()}</Text>
+          </View>
         </View>
       )}
       <View style={{ padding: space.m, gap: space.s }}>
@@ -125,16 +127,16 @@ function Card({ r }: { r: Recipe }) {
           {r.link ? <Pill tone="ok" text={sourceOf(r.link)} /> : null}
         </View>
       </View>
-      {r.fav ? <Ionicons name="star" size={20} color={t.accent} style={{ position: 'absolute', top: 10, right: 10 }} /> : null}
+      {r.fav ? <View style={{ position: 'absolute', top: 10, right: 10, backgroundColor: t.card, borderRadius: 16, padding: 6 }}><Ionicons name="star" size={18} color={t.accent} /></View> : null}
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  avatarRing: { width: 72, height: 72, borderRadius: 36, borderWidth: 2.5, padding: 3 },
+  avatarRing: { width: 72, height: 72, borderRadius: 36, borderWidth: 3, padding: 3, backgroundColor: '#FFFFFF' },
   avatar: { width: '100%', height: '100%', borderRadius: 33 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: space.s, borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, marginTop: space.m },
-  card: { flex: 1, borderRadius: radius.l, borderWidth: 1, overflow: 'hidden' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.s, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.l, marginTop: space.m },
+  card: { flex: 1, borderRadius: radius.xl, overflow: 'hidden' },
   thumb: { height: 150, width: '100%' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   fab: { position: 'absolute', right: space.l, bottom: space.l, width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
