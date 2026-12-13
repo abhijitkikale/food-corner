@@ -64,6 +64,8 @@ type Store = {
   addShop: (items: string[], from?: string) => void;
   toggleShop: (i: number) => void;
   removeShop: (i: number) => void;
+  clearAll: () => void;
+  restoreShop: (items: ShopItem[]) => void;
   clearDone: () => void;
   setApi: (u: string) => boolean;
   exportJson: () => string;
@@ -149,6 +151,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const toggleShop = (i: number) => persistS(shop.map((s, k) => (k === i ? { ...s, d: !s.d } : s)));
   const removeShop = (i: number) => persistS(shop.filter((_, k) => k !== i));
+  const clearAll = () => persistS([]);
+  const restoreShop = (items: ShopItem[]) => persistS(items);
   const clearDone = () => persistS(shop.filter((s) => !s.d));
 
   const setApi = (u: string) => {
@@ -176,7 +180,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const value = useMemo(
-    () => ({ ready, recipes, shop, api, profile, setProfile, lastDeleted, save, patch, remove, undoDelete, dismissUndo, addShop, toggleShop, removeShop, clearDone, setApi, exportJson, importJson }),
+    () => ({ ready, recipes, shop, api, profile, setProfile, lastDeleted, save, patch, remove, undoDelete, dismissUndo, addShop, toggleShop, removeShop, clearDone, clearAll, restoreShop, setApi, exportJson, importJson }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ready, recipes, shop, api, profile, lastDeleted],
   );

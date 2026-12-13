@@ -8,16 +8,28 @@ import { serif, space, useTheme } from '../../src/theme';
 
 export default function Shopping() {
   const t = useTheme();
-  const { shop, addShop, toggleShop, removeShop, clearDone } = useStore();
+  const { shop, addShop, toggleShop, removeShop, clearDone, clearAll, restoreShop } = useStore();
   const [v, setV] = useState('');
+  const [undo, setUndo] = useState<typeof shop | null>(null);
   const add = () => { if (v.trim()) { addShop([v]); setV(''); } };
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <Banner tint={t.sky}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text accessibilityRole="header" style={{ fontFamily: serif, fontSize: 32, fontWeight: '700', color: t.ink }}>Shopping</Text>
-          {shop.some((x) => x.d) ? <Btn kind="plain" label="Clear ticked" onPress={clearDone} /> : null}
         </View>
+        {shop.length > 0 && (
+          <View style={{ flexDirection: 'row', gap: space.s, marginTop: space.xs, flexWrap: 'wrap' }}>
+            {shop.some((x) => x.d) ? <Btn kind="outline" label="Clear ticked" onPress={clearDone} /> : null}
+            <Btn kind="outline" icon="trash-outline" label="Delete all" onPress={() => { setUndo(shop); clearAll(); }} />
+          </View>
+        )}
+        {undo && shop.length === 0 ? (
+          <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.s }}>
+            <Text style={{ color: t.ink, flex: 1 }}>Shopping list cleared.</Text>
+            <Btn kind="outline" label="Undo" onPress={() => { restoreShop(undo); setUndo(null); }} />
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', gap: space.s, marginTop: space.s }}>
           <Input style={{ flex: 1 }} value={v} onChangeText={setV} placeholder="Add an item" onSubmitEditing={add} returnKeyType="done" />
           <Btn label="Add" onPress={add} />

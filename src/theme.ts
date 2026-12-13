@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSyncExternalStore } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
 /**
@@ -17,7 +19,21 @@ export const dark = {
   rose: '#4D2638', peach: '#4A3228', butter: '#463E1E', mint: '#1F3F36', sky: '#1F3A4D', lilac: '#3A3158',
 };
 export type Theme = typeof light;
-export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);
+
+/** Appearance: bright by default (that is the design). "auto" follows the phone's dark mode. */
+export type ThemePref = 'light' | 'dark' | 'auto';
+const K_THEME = 'foodcorner.theme.v1';
+let pref: ThemePref = 'light';
+const subs = new Set<() => void>();
+AsyncStorage.getItem(K_THEME).then((v) => { if (v === 'light' || v === 'dark' || v === 'auto') { pref = v; subs.forEach((f) => f()); } }).catch(() => {});
+export const setThemePref = (v: ThemePref) => { pref = v; AsyncStorage.setItem(K_THEME, v).catch(() => {}); subs.forEach((f) => f()); };
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+export const useThemePref = (): ThemePref => useSyncExternalStore(subscribe, () => pref, () => 'light' as ThemePref);
+export const useTheme = (): Theme => {
+  const p = useThemePref();
+  const sys = useColorScheme();
+  return p === 'dark' || (p === 'auto' && sys === 'dark') ? dark : light;
+};
 
 /** Stable pastel for a recipe (same category always gets the same colour). */
 export function tintFor(key: string, t: Theme): string {

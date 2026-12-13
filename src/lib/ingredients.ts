@@ -157,3 +157,13 @@ export function suggestNames(name: string): { mr: string; hi: string } | null {
   }
   return null;
 }
+
+/** Rescale every ingredient by factor f (quantities, and numbers like "(240g)" inside names, in all languages). */
+export const scaleItems = (items: Ing[], f: number): Ing[] =>
+  items.map((x) => {
+    const s = scaled(x, f);
+    const out: Ing = { q: s.q, u: s.u, n: nameIn({ ...x, mr: undefined, hi: undefined }, 'en', f) };
+    if (x.mr) out.mr = scaleParen(x.mr, f);
+    if (x.hi) out.hi = scaleParen(x.hi, f);
+    return out;
+  });

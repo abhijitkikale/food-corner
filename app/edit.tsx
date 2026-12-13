@@ -1,17 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { IngredientEditor } from '../src/components/IngredientEditor';
 import { Btn, Check, Chip, Input, Label } from '../src/components/ui';
 import { Candidate, fromDescription, fromTranscript, methodFromDescription, toSteps } from '../src/lib/extract';
-import { parseLine } from '../src/lib/ingredients';
+import { parseLine, scaleItems } from '../src/lib/ingredients';
 import { DIETS, PRESETS } from '../src/lib/presets';
 import { fetchTranscript, isHttpUrl, sourceOf, validApi, ytId } from '../src/lib/youtube';
 import { blankRecipe, useStore } from '../src/store';
 import { radius, space, useTheme } from '../src/theme';
 import { Recipe } from '../src/types';
 
-type Item = { t: string; s: string; on: boolean };
+type Item = { q: string; u: string; n: string; s: string; on: boolean };
 type Panel = { msg?: string; items?: Item[]; method?: string; addMethod?: boolean };
 
 function Suggest({ label, value, set, options }: { label: string; value: string; set: (v: string) => void; options: string[] }) {
@@ -28,13 +28,24 @@ function Suggest({ label, value, set, options }: { label: string; value: string;
 }
 
 export default function Edit() {
+  const { ready } = useStore();
+  return ready ? <EditForm /> : null; // wait for saved recipes to load (matters when the page is refreshed)
+}
+
+function EditForm() {
   const t = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { recipes, save, api } = useStore();
   const [r, setR] = useState<Recipe>(() => recipes.find((x) => x.id === id) ?? blankRecipe());
   const [panel, setPanel] = useState<Panel | null>(null);
   const [busy, setBusy] = useState(false);
+  const [anchor, setAnchor] = useState(r.servings); // the number of people the quantities currently match
   const up = <K extends keyof Recipe>(k: K, v: Recipe[K]) => setR((c) => ({ ...c, [k]: v }));
+  const setServ = (n: number) => {
+    up('servings', n);
+    if (!anchor || !r.items.length) setAnchor(n); // first time (or nothing to scale yet): just record it
+  };
+  const needsScale = anchor > 0 && r.servings > 0 && r.servings !== anchor && r.items.some((i) => i.q.trim());
   const csv = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 
   /** Ingredients + method suggestions from a description and/or transcript. */
@@ -42,10 +53,11 @@ export default function Edit() {
     const dIng = fromDescription(desc);
     const tr: Candidate[] = fromTranscript(transcript);
     const have = new Set(r.items.map((x) => [x.q, x.u, x.n].filter(Boolean).join(' ').toLowerCase()));
+    const split = (text: string, s: string, on: boolean): Item => { const p = parseLine(text); return { q: p.q, u: p.u, n: p.n, s, on }; };
     const items: Item[] = [
-      ...dIng.map((x) => ({ t: x, s: 'from description', on: !/[-:–]\s*$/.test(x) })),
-      ...(dIng.length >= 3 ? [] : tr).map((x) => ({ t: x.text, s: x.qty ? 'spoken' : 'mentioned', on: x.qty })),
-    ].filter((x) => !have.has(x.t.toLowerCase()));
+      ...dIng.map((x) => split(x, 'from description', !/[-:–]\s*$/.test(x))),
+      ...(dIng.length >= 3 ? [] : tr).map((x) => split(x.text, x.qty ? 'spoken' : 'mentioned', x.qty)),
+    ].filter((x) => x.n.trim() && !have.has([x.q, x.u, x.n].filter(Boolean).join(' ').toLowerCase()));
     const method = methodFromDescription(desc) || toSteps(transcript).split('\n').slice(0, 60).join('\n');
     if (!items.length && !method) return setPanel({ msg: 'Nothing found. Try pasting the full transcript or the video description.' });
     setPanel({ items, method, addMethod: !r.steps.trim() && !!method });
@@ -70,7 +82,7 @@ export default function Edit() {
   };
 
   const addPicked = () => {
-    const pick = (panel?.items ?? []).filter((x) => x.on).map((x) => parseLine(x.t));
+    const pick = (panel?.items ?? []).filter((x) => x.on && x.n.trim()).map((x) => ({ q: x.q.trim(), u: x.u.trim(), n: x.n.trim() }));
     setR((c) => ({
       ...c,
       items: [...c.items, ...pick],
@@ -106,10 +118,28 @@ export default function Edit() {
             {panel.items && panel.items.length > 0 ? (
               <>
                 <Text style={{ color: t.ink, fontWeight: '700' }}>Found {panel.items.length} possible ingredients</Text>
-                <Text style={{ color: t.ink, fontSize: 13 }}>Untick anything wrong. You can edit quantities and units afterwards.</Text>
-                {panel.items.map((x, i) => (
-                  <Check key={i} plain label={x.t} sub={x.s} on={x.on} onPress={() => setPanel((p) => p && { ...p, items: p.items!.map((y, k) => (k === i ? { ...y, on: !y.on } : y)) })} />
-                ))}
+                <Text style={{ color: t.ink, fontSize: 13 }}>Quantity, unit and name are already split. Untick or fix anything wrong.</Text>
+                <View style={{ flexDirection: 'row', gap: 6, marginTop: space.s, paddingLeft: 34 }}>
+                  <Text style={{ width: 56, color: t.ink, fontSize: 12, fontWeight: '700' }}>Qty</Text>
+                  <Text style={{ width: 72, color: t.ink, fontSize: 12, fontWeight: '700' }}>Unit</Text>
+                  <Text style={{ flex: 1, color: t.ink, fontSize: 12, fontWeight: '700' }}>Ingredient</Text>
+                </View>
+                {panel.items.map((x, i) => {
+                  const upd = (patch: Partial<Item>) => setPanel((p) => p && { ...p, items: p.items!.map((y, k) => (k === i ? { ...y, ...patch } : y)) });
+                  const cell = { minHeight: 44, paddingHorizontal: 8, fontSize: 15 } as const;
+                  return (
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: x.on }} accessibilityLabel={`Use ${x.n}`} onPress={() => upd({ on: !x.on })} style={{ width: 28, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: t.accent, backgroundColor: x.on ? t.accent : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+                          {x.on ? <Text style={{ color: t.onAccent, fontWeight: '800', fontSize: 14 }}>✓</Text> : null}
+                        </View>
+                      </Pressable>
+                      <Input accessibilityLabel="Quantity" value={x.q} onChangeText={(v) => upd({ q: v })} style={[cell, { width: 56 }]} />
+                      <Input accessibilityLabel="Unit" value={x.u} onChangeText={(v) => upd({ u: v })} style={[cell, { width: 72 }]} />
+                      <Input accessibilityLabel="Ingredient" value={x.n} onChangeText={(v) => upd({ n: v })} style={[cell, { flex: 1, minWidth: 80 }]} />
+                    </View>
+                  );
+                })}
               </>
             ) : null}
             {panel.method ? (
@@ -147,11 +177,20 @@ export default function Edit() {
 
         <Label>The ingredients below are for how many people?</Label>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-          <Btn kind="outline" label="−" onPress={() => up('servings', Math.max(0, r.servings - 1))} style={{ minWidth: 52 }} />
-          <Input value={r.servings ? String(r.servings) : ''} onChangeText={(v) => up('servings', Number(v.replace(/\D/g, '')) || 0)} keyboardType="number-pad" placeholder="e.g. 4" style={{ width: 90, textAlign: 'center' }} />
-          <Btn kind="outline" label="+" onPress={() => up('servings', Math.min(999, r.servings + 1))} style={{ minWidth: 52 }} />
+          <Btn kind="outline" label="−" onPress={() => setServ(Math.max(0, r.servings - 1))} style={{ minWidth: 52 }} />
+          <Input value={r.servings ? String(r.servings) : ''} onChangeText={(v) => setServ(Number(v.replace(/\D/g, '')) || 0)} keyboardType="number-pad" placeholder="e.g. 4" style={{ width: 90, textAlign: 'center' }} />
+          <Btn kind="outline" label="+" onPress={() => setServ(Math.min(999, r.servings + 1))} style={{ minWidth: 52 }} />
           <Text style={{ color: t.mute }}>people</Text>
         </View>
+        {needsScale ? (
+          <View style={{ marginTop: space.s, padding: space.m, borderRadius: radius.l, backgroundColor: t.butter }}>
+            <Text style={{ color: t.ink }}>Quantities below are for {anchor} {anchor === 1 ? 'person' : 'people'}. Change them to {r.servings}?</Text>
+            <View style={{ flexDirection: 'row', gap: space.s, marginTop: space.s, flexWrap: 'wrap' }}>
+              <Btn label={`Scale to ${r.servings} people`} onPress={() => { up('items', scaleItems(r.items, r.servings / anchor)); setAnchor(r.servings); }} />
+              <Btn kind="outline" label={`Keep quantities (they are for ${r.servings})`} onPress={() => setAnchor(r.servings)} />
+            </View>
+          </View>
+        ) : null}
         <Text style={{ color: t.mute, fontSize: 13, marginTop: space.xs }}>Later you can change the number when cooking, sharing or making a shopping list, and every quantity adjusts.</Text>
 
         <Label>Ingredients</Label>

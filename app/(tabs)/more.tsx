@@ -2,14 +2,15 @@ import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Banner, Btn, H, Input } from '../../src/components/ui';
+import { Banner, Btn, Chip, H, Input } from '../../src/components/ui';
 import { Image } from 'expo-image';
 import { pickPhoto } from '../../src/lib/photo';
 import { useStore } from '../../src/store';
-import { serif, space, useTheme } from '../../src/theme';
+import { serif, setThemePref, space, useTheme, useThemePref } from '../../src/theme';
 
 export default function More() {
   const t = useTheme();
+  const themePref = useThemePref();
   const { recipes, api, setApi, exportJson, importJson, profile, setProfile } = useStore();
   const [url, setUrl] = useState(api);
   const [paste, setPaste] = useState('');
@@ -32,6 +33,14 @@ export default function More() {
           {profile.photo ? <Image source={{ uri: profile.photo }} style={{ width: 48, height: 48, borderRadius: 24 }} accessibilityIgnoresInvertColors /> : null}
           <Btn kind="outline" icon="image-outline" label={profile.photo ? 'Change photo' : 'Choose photo'} onPress={async () => { const p = await pickPhoto(); if (p) setProfile({ photo: p }); }} />
           {profile.photo ? <Btn kind="plain" label="Remove photo" onPress={() => setProfile({ photo: '' })} /> : null}
+        </View>
+
+        <H>Appearance</H>
+        <Text style={{ color: t.mute, marginBottom: space.m }}>Bright pastel is the default. “Match phone” follows your phone’s dark mode.</Text>
+        <View style={{ flexDirection: 'row', gap: space.s, flexWrap: 'wrap' }}>
+          <Chip label="Bright" on={themePref === 'light'} onPress={() => setThemePref('light')} />
+          <Chip label="Dark" on={themePref === 'dark'} onPress={() => setThemePref('dark')} />
+          <Chip label="Match phone" on={themePref === 'auto'} onPress={() => setThemePref('auto')} />
         </View>
 
         <H>Backup</H>

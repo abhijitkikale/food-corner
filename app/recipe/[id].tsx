@@ -113,7 +113,7 @@ export default function Detail() {
           <Btn kind="plain" icon="trash-outline" label="Delete recipe" style={{ marginTop: space.xl, alignSelf: 'flex-start' }} onPress={() => { remove(r.id); router.back(); }} />
         </View>
       </ScrollView>
-      <ShareSheet visible={sharing} onClose={() => setSharing(false)} recipe={r} servings={people} name={profile.name} />
+      <ShareSheet visible={sharing} onClose={() => setSharing(false)} recipe={r} servings={people} name={profile.name} photo={profile.photo} />
     </>
   );
 }

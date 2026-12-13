@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, Switch, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, Share, Switch, Text, View } from 'react-native';
+import { printRecipe } from '../lib/pdf';
 import { buildShared, shareText, shareUrl, ShareOpts } from '../lib/share';
 import { Recipe } from '../types';
 import { radius, space, useTheme } from '../theme';
@@ -19,10 +20,11 @@ function Row({ label, sub, value, onChange, disabled }: { label: string; sub?: s
   );
 }
 
-export function ShareSheet({ visible, onClose, recipe, servings, name }: { visible: boolean; onClose: () => void; recipe: Recipe; servings: number; name: string }) {
+export function ShareSheet({ visible, onClose, recipe, servings, name, photo }: { visible: boolean; onClose: () => void; recipe: Recipe; servings: number; name: string; photo: string }) {
   const t = useTheme();
   const [o, setO] = useState<Omit<ShareOpts, 'servings'>>({ byName: true, link: false, equipment: true, method: true, notes: false, languages: true });
   const [msg, setMsg] = useState('');
+  const [withPhoto, setWithPhoto] = useState(true);
   const opts: ShareOpts = { ...o, servings };
   const hasLink = !!recipe.link;
   const hasLang = recipe.items.some((i) => i.mr || i.hi);
@@ -34,6 +36,10 @@ export function ShareSheet({ visible, onClose, recipe, servings, name }: { visib
     try { await Share.share({ message: `${recipe.title}${o.byName && name ? ` — ${name}’s Food Corner` : ''}\n${u}`, url: u }); } catch {}
   };
   const copy = async () => { await Clipboard.setStringAsync(url()); setMsg('Link copied. Paste it in WhatsApp or a message.'); };
+  const makePdf = () => {
+    onClose();
+    setTimeout(() => { if (!printRecipe(recipe, { ...o, servings, photo: withPhoto && !!photo }, name, photo)) setMsg('PDF is available in the web app.'); }, 350);
+  };
   const sendText = async () => { try { await Share.share({ message: shareText(recipe, opts, name) }); } catch {} };
 
   return (
@@ -44,7 +50,7 @@ export function ShareSheet({ visible, onClose, recipe, servings, name }: { visib
             <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 22, fontWeight: '700' }}>Share this recipe</Text>
             <Btn kind="plain" label="Close" onPress={onClose} />
           </View>
-          <Text style={{ color: t.mute }}>Your friend gets a pretty page with ingredients for {servings || 'the same number of'} people. Choose what goes on it.</Text>
+          <Text style={{ color: t.mute }}>Choose what goes in. A PDF is a small file you can send on WhatsApp; the link is a web page and can be long.</Text>
           <ScrollView style={{ marginTop: space.s }}>
             <Row label={name ? `Show “${name}’s Food Corner”` : 'Show my name'} sub={name ? 'Your name appears at the top of the page' : 'Set your name in More → Profile'} value={o.byName} onChange={set('byName')} disabled={!name} />
             <Row label="Include the video / source link" sub={hasLink ? 'YouTube, Facebook or website link' : 'This recipe has no link'} value={o.link} onChange={set('link')} disabled={!hasLink} />
@@ -52,9 +58,11 @@ export function ShareSheet({ visible, onClose, recipe, servings, name }: { visib
             <Row label="Method" value={o.method} onChange={set('method')} disabled={!recipe.steps} />
             <Row label="My notes" sub="Private tweaks stay private unless you switch this on" value={o.notes} onChange={set('notes')} disabled={!recipe.notes} />
             <Row label="Marathi / Hindi ingredient names" value={o.languages} onChange={set('languages')} disabled={!hasLang} />
+            {Platform.OS === 'web' ? <Row label="My photo (PDF only)" sub={photo ? 'Added to the PDF on this phone. Links never carry your photo.' : 'Add your photo on the home screen first'} value={withPhoto} onChange={setWithPhoto} disabled={!photo} /> : null}
           </ScrollView>
           <View style={{ gap: space.s, marginTop: space.m }}>
-            <Btn icon="share-outline" label="Share pretty link" onPress={sendLink} />
+            {Platform.OS === 'web' ? <Btn icon="document-text-outline" label="Make a PDF" onPress={makePdf} /> : null}
+            <Btn kind={Platform.OS === 'web' ? 'outline' : 'solid'} icon="share-outline" label="Share pretty link" onPress={sendLink} />
             <View style={{ flexDirection: 'row', gap: space.s }}>
               <Btn kind="outline" icon="copy-outline" label="Copy link" onPress={copy} style={{ flex: 1 }} />
               <Btn kind="outline" icon="chatbox-outline" label="Share as text" onPress={sendText} style={{ flex: 1 }} />
