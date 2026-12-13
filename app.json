@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Food Corner",
+    "slug": "food-corner",
+    "scheme": "foodcorner",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "app.foodcorner.recipes" },
+    "android": {
+      "package": "app.foodcorner.recipes",
+      "adaptiveIcon": {
+        "backgroundColor": "#B83A18",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
+    "plugins": ["expo-router", "expo-image"],
+    "experiments": { "baseUrl": "/food-corner" }
+  }
+}
