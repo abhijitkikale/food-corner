@@ -3,12 +3,14 @@ import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Btn, H, Input } from '../../src/components/ui';
+import { Image } from 'expo-image';
+import { pickPhoto } from '../../src/lib/photo';
 import { useStore } from '../../src/store';
 import { serif, space, useTheme } from '../../src/theme';
 
 export default function More() {
   const t = useTheme();
-  const { recipes, api, setApi, exportJson, importJson } = useStore();
+  const { recipes, api, setApi, exportJson, importJson, profile, setProfile } = useStore();
   const [url, setUrl] = useState(api);
   const [paste, setPaste] = useState('');
   const [msg, setMsg] = useState('');
@@ -18,6 +20,15 @@ export default function More() {
       <ScrollView contentContainerStyle={{ padding: space.l, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={{ fontFamily: serif, fontSize: 32, fontWeight: '700', color: t.ink }}>More</Text>
         <Text style={{ color: t.mute, marginTop: space.s }}>{recipes.length} recipes saved on this device. Nothing is uploaded anywhere.</Text>
+
+        <H>Profile</H>
+        <Text style={{ color: t.mute, marginBottom: space.m }}>Your name and photo show on the home screen. They stay on this device only.</Text>
+        <Input value={profile.name} onChangeText={(v) => setProfile({ name: v })} placeholder="Your first name" maxLength={40} autoCapitalize="words" />
+        <View style={{ flexDirection: 'row', gap: space.s, marginTop: space.s, flexWrap: 'wrap', alignItems: 'center' }}>
+          {profile.photo ? <Image source={{ uri: profile.photo }} style={{ width: 48, height: 48, borderRadius: 24 }} accessibilityIgnoresInvertColors /> : null}
+          <Btn kind="outline" icon="image-outline" label={profile.photo ? 'Change photo' : 'Choose photo'} onPress={async () => { const p = await pickPhoto(); if (p) setProfile({ photo: p }); }} />
+          {profile.photo ? <Btn kind="plain" label="Remove photo" onPress={() => setProfile({ photo: '' })} /> : null}
+        </View>
 
         <H>Backup</H>
         <Text style={{ color: t.mute, marginBottom: space.m }}>Copy a backup and keep it in a note or email to yourself. Paste it here to restore on any device.</Text>

@@ -6,6 +6,9 @@ import { isHttpUrl, validApi } from './lib/youtube';
 const K_REC = 'foodcorner.recipes.v1';
 const K_SHOP = 'foodcorner.shop.v1';
 const K_API = 'foodcorner.api.v1';
+const K_PROFILE = 'foodcorner.profile.v1';
+export type Profile = { name: string; photo: string };
+const okPhoto = (v: unknown) => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 1_500_000;
 
 const str = (v: unknown, max = 5000) => (typeof v === 'string' ? v.slice(0, max) : '');
 const num = (v: unknown, max = 100000) => (typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(max, v)) : 0);
@@ -38,6 +41,8 @@ type Store = {
   recipes: Recipe[];
   shop: ShopItem[];
   api: string;
+  profile: Profile;
+  setProfile: (p: Partial<Profile>) => void;
   lastDeleted: Recipe | null;
   save: (r: Recipe) => void;
   patch: (id: string, p: Partial<Recipe>) => void;
@@ -61,13 +66,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [shop, setShop] = useState<ShopItem[]>([]);
   const [api, setApiState] = useState('');
+  const [profile, setProfileState] = useState<Profile>({ name: '', photo: '' });
   const [lastDeleted, setLastDeleted] = useState<Recipe | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     (async () => {
       try {
-        const [r, s, a] = await Promise.all([AsyncStorage.getItem(K_REC), AsyncStorage.getItem(K_SHOP), AsyncStorage.getItem(K_API)]);
+        const [r, s, a, pr] = await Promise.all([AsyncStorage.getItem(K_REC), AsyncStorage.getItem(K_SHOP), AsyncStorage.getItem(K_API), AsyncStorage.getItem(K_PROFILE)]);
+        if (pr) { const p = JSON.parse(pr); setProfileState({ name: typeof p?.name === 'string' ? p.name.slice(0, 40) : '', photo: okPhoto(p?.photo) ? p.photo : '' }); }
         const rr = r ? JSON.parse(r) : [];
         setRecipes((Array.isArray(rr) ? rr : []).map(sanitizeRecipe).filter(Boolean) as Recipe[]);
         const ss = s ? JSON.parse(s) : [];
@@ -140,6 +147,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const setProfile = (p: Partial<Profile>) => {
+    const next = { ...profile, ...p, name: (p.name ?? profile.name).slice(0, 40), photo: p.photo === undefined ? profile.photo : okPhoto(p.photo) || p.photo === '' ? p.photo : profile.photo };
+    setProfileState(next);
+    AsyncStorage.setItem(K_PROFILE, JSON.stringify(next)).catch(() => {});
+  };
+
   const exportJson = () => JSON.stringify({ app: 'food-corner', v: 1, recipes, shop }, null, 1);
   const importJson = (text: string) => {
     const d = JSON.parse(text);
@@ -151,9 +164,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const value = useMemo(
-    () => ({ ready, recipes, shop, api, lastDeleted, save, patch, remove, undoDelete, dismissUndo, addShop, toggleShop, removeShop, clearDone, setApi, exportJson, importJson }),
+    () => ({ ready, recipes, shop, api, profile, setProfile, lastDeleted, save, patch, remove, undoDelete, dismissUndo, addShop, toggleShop, removeShop, clearDone, setApi, exportJson, importJson }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, recipes, shop, api, lastDeleted],
+    [ready, recipes, shop, api, profile, lastDeleted],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

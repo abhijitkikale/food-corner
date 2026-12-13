@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Btn, Chip, Pill } from '../../src/components/ui';
+import { pickPhoto } from '../../src/lib/photo';
 import { sourceOf, thumbOf } from '../../src/lib/youtube';
 import { useStore } from '../../src/store';
 import { radius, serif, space, useTheme } from '../../src/theme';
@@ -14,7 +15,7 @@ type Dim = 'category' | 'cuisine' | 'style';
 
 export default function Recipes() {
   const t = useTheme();
-  const { recipes, ready } = useStore();
+  const { recipes, ready, profile, setProfile } = useStore();
   const { width } = useWindowDimensions();
   const cols = width > 1000 ? 3 : width > 640 ? 2 : 1;
   const [q, setQ] = useState('');
@@ -39,7 +40,25 @@ export default function Recipes() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <View style={{ paddingHorizontal: space.l, paddingTop: space.m }}>
-        <Text accessibilityRole="header" style={{ fontFamily: serif, fontSize: 32, fontWeight: '700', color: t.ink }}>Food Corner</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={profile.photo ? 'Change your photo' : 'Add your photo'}
+            onPress={async () => { const p = await pickPhoto(); if (p) setProfile({ photo: p }); }}
+            style={({ pressed }) => [s.avatarRing, { borderColor: t.accent, opacity: pressed ? 0.8 : 1 }]}>
+            {profile.photo ? (
+              <Image source={{ uri: profile.photo }} style={s.avatar} contentFit="cover" accessibilityIgnoresInvertColors />
+            ) : (
+              <View style={[s.avatar, { backgroundColor: t.accentSoft, alignItems: 'center', justifyContent: 'center' }]}>
+                <Ionicons name="camera-outline" size={26} color={t.accent} />
+              </View>
+            )}
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            {profile.name ? <Text style={{ color: t.accent, fontSize: 14, fontWeight: '600', letterSpacing: 0.4 }}>{`${profile.name}’s`.toUpperCase()}</Text> : null}
+            <Text accessibilityRole="header" style={{ fontFamily: serif, fontSize: 32, lineHeight: 38, fontWeight: '700', color: t.ink }}>Food Corner</Text>
+          </View>
+        </View>
         <View style={[s.search, { backgroundColor: t.card, borderColor: t.line }]}>
           <Ionicons name="search" size={18} color={t.mute} />
           <TextInput value={q} onChangeText={setQ} placeholder="Search recipes, ingredients, tags" placeholderTextColor={t.mute} style={{ flex: 1, color: t.ink, fontSize: 16, minHeight: 44 }} returnKeyType="search" autoCorrect={false} />
@@ -112,6 +131,8 @@ function Card({ r }: { r: Recipe }) {
 }
 
 const s = StyleSheet.create({
+  avatarRing: { width: 72, height: 72, borderRadius: 36, borderWidth: 2.5, padding: 3 },
+  avatar: { width: '100%', height: '100%', borderRadius: 33 },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.s, borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, marginTop: space.m },
   card: { flex: 1, borderRadius: radius.l, borderWidth: 1, overflow: 'hidden' },
   thumb: { height: 150, width: '100%' },
