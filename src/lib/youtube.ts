@@ -61,3 +61,36 @@ export async function fetchTranscript(api: string, id: string): Promise<Transcri
     clearTimeout(timer);
   }
 }
+
+export type VideoTranscript = { transcript: string; lang: string };
+
+/** Facebook, Instagram or captionless YouTube: the service transcribes the public video (can take up to a minute). */
+export async function fetchVideoTranscript(api: string, link: string, onWait?: () => void): Promise<VideoTranscript> {
+  if (!validApi(api)) throw new Error('bad service address');
+  const base = api.replace(/\/?$/, '/');
+  const call = async (qs: string) => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 25000);
+    try {
+      const r = await fetch(base + '?' + qs, { signal: ctl.signal }); // only the public video link is sent
+      return (await r.json()) as { error?: string; jobId?: string; status?: string; transcript?: string; lang?: string };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  let j = await call('u=' + encodeURIComponent(link));
+  if (j.error) throw new Error(String(j.error));
+  if (j.jobId) {
+    const job = j.jobId;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((res) => setTimeout(res, 3000));
+      onWait?.();
+      j = await call('job=' + encodeURIComponent(job));
+      if (j.error) throw new Error(String(j.error));
+      if (j.status === 'completed') break;
+      if (j.status === 'failed') throw new Error('transcription failed');
+      if (i === 39) throw new Error('timed out');
+    }
+  }
+  return { transcript: String(j.transcript || '').slice(0, 200000), lang: String(j.lang || '') };
+}

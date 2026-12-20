@@ -48,12 +48,22 @@ Browsers cannot read YouTube captions directly, so a tiny helper does it. It onl
 3. Optional but recommended: lock it to your site by adding `ALLOWED_ORIGIN` = `https://<your-username>.github.io` as a variable in the Worker settings.
 4. In the app: **More → YouTube transcript service** and paste the address.
 
+### Facebook and Instagram videos (optional)
+
+The same worker can transcribe Facebook, Instagram and captionless YouTube videos through [Supadata](https://supadata.ai) (free plan: 100 requests a month, no card).
+
+1. Create a free Supadata account and copy your API key.
+2. `cd worker && npx wrangler secret put SUPADATA_KEY` and paste the key when asked. The key stays in Cloudflare as a secret. Never put it in the code, the app or this repo.
+3. Keep `ALLOWED_ORIGIN` set, so only your own site can spend your monthly requests.
+
+In the app, paste a Facebook, Instagram or YouTube link and tap *Get transcript & ingredients*. Only the public video link is sent. Private or group-only videos can't be transcribed; paste the caption instead.
+
 Works for videos that have captions (auto-generated count). YouTube sometimes blocks cloud servers; the app then tells you and you can paste the text instead.
 
 ## Privacy and security
 - No API keys or secrets are used or stored anywhere in this project.
 - Data stays in the device's local storage. Nothing is uploaded; backups are copied by you.
-- The only network calls: YouTube thumbnails (`img.youtube.com`) and, if you set it up, your own transcript worker.
+- The only network calls: YouTube thumbnails (`img.youtube.com`) and, if you set it up, your own transcript worker (which, for Facebook and Instagram links, calls Supadata with only the public video link).
 - Web build ships a strict Content-Security-Policy; imported backups are validated field by field; links open only if they are `http(s)`.
 - Never commit `.env` files or keys. `.gitignore` already excludes them.
 

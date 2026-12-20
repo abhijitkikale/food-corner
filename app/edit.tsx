@@ -3,10 +3,10 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { IngredientEditor } from '../src/components/IngredientEditor';
 import { Btn, Check, Chip, Input, Label } from '../src/components/ui';
-import { Candidate, fromDescription, fromTranscript, methodFromDescription, toSteps } from '../src/lib/extract';
+import { Candidate, fromDescription, fromTranscript, methodFromDescription, servingsFrom, toSteps } from '../src/lib/extract';
 import { parseLine, scaleItems } from '../src/lib/ingredients';
 import { DIETS, PRESETS } from '../src/lib/presets';
-import { fetchTranscript, isHttpUrl, sourceOf, validApi, ytId } from '../src/lib/youtube';
+import { fetchTranscript, fetchVideoTranscript, isHttpUrl, sourceOf, validApi, ytId } from '../src/lib/youtube';
 import { blankRecipe, useStore } from '../src/store';
 import { radius, space, useTheme } from '../src/theme';
 import { Recipe } from '../src/types';
@@ -59,25 +59,39 @@ function EditForm() {
       ...(dIng.length >= 3 ? [] : tr).map((x) => split(x.text, x.qty ? 'spoken' : 'mentioned', x.qty)),
     ].filter((x) => x.n.trim() && !have.has([x.q, x.u, x.n].filter(Boolean).join(' ').toLowerCase()));
     const method = methodFromDescription(desc) || toSteps(transcript).split('\n').slice(0, 60).join('\n');
+    const people = r.servings ? 0 : servingsFrom(desc + ' ' + transcript);
+    if (people) { up('servings', people); setAnchor(people); }
     if (!items.length && !method) return setPanel({ msg: 'Nothing found. Try pasting the full transcript or the video description.' });
     setPanel({ items, method, addMethod: !r.steps.trim() && !!method });
   };
 
   const getTranscript = async () => {
     const link = r.link.trim();
-    const manual = ' Or open the video on YouTube → more → Show transcript, copy it, and paste it into the box below.';
+    const manual = ' Or copy the transcript or caption and paste it into the box below.';
     if (!link) return setPanel({ msg: 'Paste a recipe link first.' });
     const vid = ytId(link);
-    if (!vid) return setPanel({ msg: 'Transcripts work for YouTube links. For Facebook, Instagram or websites, paste the caption or recipe text into the box below, then tap “Find ingredients & method”.' });
+    const social = /facebook\.com|fb\.watch|fb\.me|instagram\.com/i.test(link);
+    if (!vid && !social) return setPanel({ msg: 'Transcripts work for YouTube, Facebook and Instagram video links. For websites, paste the recipe text into the box below, then tap “Find ingredients & method”.' });
     if (!api || !validApi(api)) return setPanel({ msg: 'Transcript service not set up yet. Add its address under More (see README).' + manual });
     setBusy(true); setPanel({ msg: 'Fetching transcript…' });
     try {
-      const j = await fetchTranscript(api, vid);
-      setR((c) => ({ ...c, title: c.title || j.title, transcript: j.transcript || j.description }));
-      if (!j.transcript && !j.description) return setPanel({ msg: 'This video has no captions.' + manual });
-      showCandidates(j.description, j.transcript);
-    } catch {
-      setPanel({ msg: 'Couldn’t fetch the transcript. The service may be offline or YouTube blocked it.' + manual });
+      let desc = '';
+      let text = '';
+      if (vid) {
+        const j = await fetchTranscript(api, vid);
+        setR((c) => ({ ...c, title: c.title || j.title }));
+        desc = j.description; text = j.transcript;
+      }
+      if (!text && (social || !fromDescription(desc).length)) {
+        setPanel({ msg: 'Transcribing the video… this can take up to a minute.' });
+        text = (await fetchVideoTranscript(api, link)).transcript;
+      }
+      setR((c) => ({ ...c, transcript: text || desc }));
+      if (!text && !desc) return setPanel({ msg: 'No transcript available for this video.' + manual });
+      showCandidates(desc, text);
+    } catch (e) {
+      const m = String((e as Error)?.message || '');
+      setPanel({ msg: (/not configured|origin/.test(m) ? 'Facebook and Instagram transcripts are not switched on yet (the service needs its transcription key).' : /limit/.test(m) ? 'This month’s transcription limit is used up. Paste the caption text below instead.' : 'Couldn’t fetch the transcript. The service may be offline, or the video is private.') + manual });
     } finally { setBusy(false); }
   };
 

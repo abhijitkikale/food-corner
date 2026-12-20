@@ -108,3 +108,24 @@ export function methodFromDescription(desc: string): string {
   }
   return out.slice(0, 60).join('\n');
 }
+
+const WORD_NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
+const NUM_RE = '(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|twelve)';
+/** "serves 4", "for 6 people", "enough for six" in a description or transcript. 0 when nothing is stated. */
+export function servingsFrom(text: string): number {
+  const t = text || '';
+  const tests = [
+    new RegExp('\\b(?:serves?|servings?|serving size|yields?)\\s*[:\\-–]?\\s*' + NUM_RE + '\\b', 'i'),
+    new RegExp('\\bfor\\s+' + NUM_RE + '(?:\\s*(?:-|–|to)\\s*' + NUM_RE + ')?\\s+(?:people|persons|servings|pax|adults|members)\\b', 'i'),
+    new RegExp('\\b(?:serves?|serving|feeds?|enough for|good for)\\s+(?:about\\s+|around\\s+|up to\\s+)?' + NUM_RE + '\\s*(?:people|persons|servings|pax)?\\b', 'i'),
+    new RegExp('\\b' + NUM_RE + '\\s+(?:people|persons|servings|pax)\\b', 'i'),
+  ];
+  for (const re of tests) {
+    const m = t.match(re);
+    if (m) {
+      const n = WORD_NUM[m[1].toLowerCase()] ?? parseInt(m[1], 10);
+      if (n >= 1 && n <= 30) return n;
+    }
+  }
+  return 0;
+}
