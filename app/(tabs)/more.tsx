@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Banner, Btn, Chip, H, Input } from '../../src/components/ui';
 import { Image } from 'expo-image';
 import { pickPhoto } from '../../src/lib/photo';
+import { checkForUpdate } from '../../src/lib/update';
 import { useStore } from '../../src/store';
 import { serif, setThemePref, space, useTheme, useThemePref } from '../../src/theme';
 
@@ -74,6 +75,18 @@ export default function More() {
         <Input value={url} onChangeText={setUrl} placeholder="https://food-corner-transcript.yourname.workers.dev" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
         <Btn label="Save address" style={{ marginTop: space.s }} onPress={() => setMsg(setApi(url) ? 'Saved.' : 'The address must start with https://')} />
 
+        {Platform.OS === 'web' ? (
+          <>
+            <H>App version</H>
+            <Text style={{ color: t.mute }}>New versions download in the background. You can also check yourself.</Text>
+            <Btn kind="outline" icon="refresh-outline" label="Check for updates" style={{ marginTop: space.s }} onPress={async () => {
+              setMsg('Checking…');
+              const r = await checkForUpdate();
+              if (r === 'ready') { setMsg('A new version is ready. Tap Update at the top.'); }
+              else setMsg(r === 'latest' ? 'You have the latest version.' : 'Updates are not available in this browser. Reload the page instead.');
+            }} />
+          </>
+        ) : null}
         {msg ? <Text accessibilityLiveRegion="polite" style={{ color: t.ok, marginTop: space.l, fontWeight: '600' }}>{msg}</Text> : null}
       </ScrollView>
     </SafeAreaView>

@@ -1,7 +1,8 @@
 /* Food Corner service worker: makes the web app installable and usable offline.
    Network first, so people always get the newest version when online; falls back to the last copy when offline. */
-const CACHE = 'foodcorner-v4';
-self.addEventListener('install', () => self.skipWaiting());
+const CACHE = 'foodcorner-v5';
+// A new version waits until the person taps "Update" in the app (it then sends SKIP_WAITING).
+self.addEventListener('message', (e) => { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });

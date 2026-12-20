@@ -1,8 +1,9 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect } from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { applyUpdate, startUpdates, subscribe, updateReady } from '../src/lib/update';
 import { StoreProvider, useStore } from '../src/store';
 import { radius, space, useTheme } from '../src/theme';
 
@@ -26,6 +27,23 @@ function UndoBar() {
   );
 }
 
+function UpdateBar() {
+  const ready = useSyncExternalStore(subscribe, updateReady, () => false);
+  const t = useTheme();
+  const { top } = useSafeAreaInsets();
+  if (!ready) return null;
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ position: 'absolute', left: space.l, right: space.l, top: top + 8, backgroundColor: t.ink, borderRadius: radius.m, paddingVertical: space.s, paddingHorizontal: space.m, flexDirection: 'row', alignItems: 'center', gap: space.m, alignSelf: 'center', maxWidth: 560 }}>
+      <Text style={{ color: t.bg, flex: 1 }}>A new version is ready</Text>
+      <Pressable accessibilityRole="button" onPress={applyUpdate} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Text style={{ color: t.accentSoft, fontWeight: '700' }}>Update</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function Shell() {
   const t = useTheme();
   return (
@@ -37,22 +55,16 @@ function Shell() {
         <Stack.Screen name="s" options={{ headerShown: false }} />
       </Stack>
       <UndoBar />
+      <UpdateBar />
     </>
   );
 }
 
 export default function Root() {
   // Web only: a service worker makes the app installable (Chrome / Android "Install app") and lets it open offline.
+  // New versions are offered with an "Update" bar instead of switching silently.
   useEffect(() => {
-    if (Platform.OS === 'web' && 'serviceWorker' in navigator) {
-      const hadWorker = !!navigator.serviceWorker.controller;
-      let reloaded = false;
-      // A new version took over while the app was open: reload once so the newest screens appear (not on the very first visit).
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadWorker && !reloaded) { reloaded = true; window.location.reload(); }
-      });
-      navigator.serviceWorker.register('/food-corner/sw.js', { scope: '/food-corner/' }).then((reg) => reg.update()).catch(() => {});
-    }
+    if (Platform.OS === 'web') startUpdates();
   }, []);
   return (
     <SafeAreaProvider>
