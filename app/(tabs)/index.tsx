@@ -2,10 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { emptyFilters, FilterKey, Filters, FilterSheet, countFilters, timeMax, TIME_OPTIONS } from '../../src/components/FilterSheet';
-import { Banner, Btn, Chip, Pill } from '../../src/components/ui';
+import { Banner, Btn, Chip, Input, Label, Pill } from '../../src/components/ui';
+import { matchIngredients, MAX_PANTRY } from '../../src/lib/pantry';
 import { DIETS } from '../../src/lib/presets';
 import { pickPhoto } from '../../src/lib/photo';
 import { sourceOf, thumbOf } from '../../src/lib/youtube';
@@ -24,6 +25,8 @@ export default function Recipes() {
   const [fav, setFav] = useState(false);
   const [f, setF] = useState<Filters>(emptyFilters());
   const [sheet, setSheet] = useState(false);
+  const [pantry, setPantry] = useState<string[]>([]); // 2-3 ingredients she has at home
+  const [pantryOpen, setPantryOpen] = useState(false);
 
   const matches = (r: Recipe, flt: Filters, skip?: FilterKey) =>
     DIMS.every((k) => {
@@ -37,7 +40,7 @@ export default function Recipes() {
 
   const list = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return recipes
+    const out = recipes
       .filter((r) => (!fav || r.fav) && matches(r, f))
       .filter((r) => {
         if (!words.length) return true;
@@ -45,8 +48,12 @@ export default function Recipes() {
         const hay = [r.title, r.category, r.cuisine, r.style, r.main, names, r.notes, r.from, r.tags.join(' '), r.diet.join(' ')].join(' ').toLowerCase();
         return words.every((w) => hay.includes(w));
       })
-      .sort((a, b) => b.added - a.added);
-  }, [recipes, q, fav, f]);
+      .map((r) => ({ r, hit: pantry.length ? matchIngredients(r, pantry).count : 0 }))
+      .filter((x) => !pantry.length || x.hit > 0);
+    // recipes that use every chosen ingredient first, then those that use some
+    return out.sort((a, b) => b.hit - a.hit || b.r.added - a.r.added);
+  }, [recipes, q, fav, f, pantry]);
+  const allUsed = pantry.length ? list.filter((x) => x.hit === pantry.length).length : 0;
 
   const options = useMemo(() => {
     const used = (k: 'category' | 'cuisine' | 'style' | 'main' | 'difficulty') => [...new Set(recipes.map((r) => r[k]).filter(Boolean))].sort();
@@ -62,7 +69,7 @@ export default function Recipes() {
 
   const active = DIMS.flatMap((k) => f[k].map((v) => ({ k, v })));
   const remove = (k: FilterKey, v: string) => setF((c) => ({ ...c, [k]: c[k].filter((x) => x !== v) }));
-  const nActive = countFilters(f) + (fav ? 1 : 0);
+  const nActive = countFilters(f) + (fav ? 1 : 0) + (pantry.length ? 1 : 0);
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -101,9 +108,10 @@ export default function Recipes() {
             <Ionicons name="options-outline" size={18} color={t.onAccent} />
             <Text style={{ color: t.onAccent, fontWeight: '700' }}>Filters{nActive ? ` · ${nActive}` : ''}</Text>
           </Pressable>
+          <Chip label={pantry.length ? `Cook with: ${pantry.join(' + ')}` : 'Cook with…'} on={pantry.length > 0} onPress={() => setPantryOpen(true)} />
           <Chip label="★ Favourites" on={fav} onPress={() => setFav(!fav)} />
           {active.map(({ k, v }) => <Chip key={k + v} on label={`${v}  ✕`} onPress={() => remove(k, v)} />)}
-          {nActive > 0 ? <Chip label="Clear all" onPress={() => { setF(emptyFilters()); setFav(false); }} /> : null}
+          {nActive > 0 ? <Chip label="Clear all" onPress={() => { setF(emptyFilters()); setFav(false); setPantry([]); }} /> : null}
         </ScrollView>
       )}
 
@@ -118,15 +126,16 @@ export default function Recipes() {
           key={cols}
           data={list}
           numColumns={cols}
-          keyExtractor={(r) => r.id}
+          keyExtractor={(x) => x.r.id}
           contentContainerStyle={{ padding: space.l, paddingBottom: 100, gap: space.m }}
           columnWrapperStyle={cols > 1 ? { gap: space.m } : undefined}
           ListEmptyComponent={<Text style={{ color: t.mute, textAlign: 'center', marginTop: space.xl }}>No recipes match.</Text>}
-          renderItem={({ item }) => <Card r={item} />}
+          renderItem={({ item }) => <Card r={item.r} hint={pantry.length > 1 && item.hit < pantry.length ? `Uses ${item.hit} of ${pantry.length}` : pantry.length ? 'Uses all' : ''} />}
         />
       )}
 
       <FilterSheet visible={sheet} onClose={() => setSheet(false)} filters={f} setFilters={setF} options={options} counts={counts} total={list.length} />
+      <PantrySheet visible={pantryOpen} onClose={() => setPantryOpen(false)} value={pantry} onChange={setPantry} suggestions={options.main} allUsed={allUsed} found={list.length} />
 
       <Pressable
         accessibilityRole="button"
@@ -139,7 +148,7 @@ export default function Recipes() {
   );
 }
 
-function Card({ r }: { r: Recipe }) {
+function Card({ r, hint }: { r: Recipe; hint?: string }) {
   const t = useTheme();
   const img = thumbOf(r.link);
   return (
@@ -161,12 +170,72 @@ function Card({ r }: { r: Recipe }) {
         <Text numberOfLines={2} style={{ color: t.ink, fontSize: 17, fontWeight: '600' }}>{r.title}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {[r.category, r.cuisine, r.style].filter(Boolean).map((x) => <Pill key={x} text={x} />)}
+          {hint ? <Pill tone="ok" text={hint} /> : null}
           {r.time ? <Pill tone="ok" text={`${r.time} min`} /> : null}
           {r.link ? <Pill tone="ok" text={sourceOf(r.link)} /> : null}
         </View>
       </View>
       {r.fav ? <View style={{ position: 'absolute', top: 10, right: 10, backgroundColor: t.card, borderRadius: 16, padding: 6 }}><Ionicons name="star" size={18} color={t.accent} /></View> : null}
     </Pressable>
+  );
+}
+
+const COMMON = ['Chicken', 'Paneer', 'Potato', 'Egg', 'Tomato', 'Onion', 'Rice', 'Mushroom', 'Cauliflower', 'Spinach', 'Fish', 'Dal'];
+
+/** Pick 2-3 ingredients; recipes using all of them come first. */
+function PantrySheet({ visible, onClose, value, onChange, suggestions, allUsed, found }: {
+  visible: boolean; onClose: () => void; value: string[]; onChange: (v: string[]) => void; suggestions: string[]; allUsed: number; found: number;
+}) {
+  const t = useTheme();
+  const [text, setText] = useState('');
+  const has = (x: string) => value.some((v) => v.toLowerCase() === x.toLowerCase());
+  const add = (raw: string) => {
+    const x = raw.trim().slice(0, 30);
+    if (!x || has(x) || value.length >= MAX_PANTRY) return;
+    onChange([...value, x]);
+    setText('');
+  };
+  const ideas = [...new Set([...COMMON, ...suggestions])].filter((x) => !has(x)).slice(0, 16);
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(30,20,50,0.45)', justifyContent: 'flex-end' }}>
+        <Pressable onPress={() => {}} style={{ backgroundColor: t.bg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.l, maxHeight: '88%', width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text accessibilityRole="header" style={{ color: t.ink, fontSize: 22, fontWeight: '700' }}>What can I cook?</Text>
+            <Btn kind="plain" label="Clear" onPress={() => onChange([])} disabled={!value.length} />
+          </View>
+          <Text style={{ color: t.mute }}>Pick up to {MAX_PANTRY} ingredients you have. Recipes that use all of them come first, then ones that use some.</Text>
+          <ScrollView style={{ marginTop: space.s }} keyboardShouldPersistTaps="handled">
+            <Label>Your ingredients</Label>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+              {value.length === 0 ? <Text style={{ color: t.mute }}>None yet. Type below or tap a suggestion.</Text> : null}
+              {value.map((v) => <Chip key={v} on label={`${v}  ✕`} onPress={() => onChange(value.filter((x) => x !== v))} />)}
+            </View>
+            {value.length < MAX_PANTRY ? (
+              <View style={{ flexDirection: 'row', gap: space.s, marginTop: space.m, alignItems: 'center' }}>
+                <View style={{ flex: 1 }}>
+                  <Input value={text} onChangeText={setText} placeholder="Type an ingredient, e.g. paneer" autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={() => add(text)} />
+                </View>
+                <Btn label="Add" kind="outline" onPress={() => add(text)} disabled={!text.trim()} />
+              </View>
+            ) : <Text style={{ color: t.mute, marginTop: space.m }}>That is {MAX_PANTRY}. Remove one to swap it.</Text>}
+            {value.length < MAX_PANTRY ? (
+              <>
+                <Label>Suggestions</Label>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+                  {ideas.map((x) => <Chip key={x} label={x} onPress={() => add(x)} />)}
+                </View>
+              </>
+            ) : null}
+          </ScrollView>
+          <Btn
+            label={!value.length ? 'Show all recipes' : value.length > 1 ? `Show ${found} recipe${found === 1 ? '' : 's'} (${allUsed} use all)` : `Show ${found} recipe${found === 1 ? '' : 's'}`}
+            onPress={onClose}
+            style={{ marginTop: space.l }}
+          />
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 

@@ -11,6 +11,7 @@ Built with Expo (React Native) and Expo Router. One codebase runs on iPhone, And
 - Organise by category, cuisine / region, cooking style, main ingredient, diet and tags
 - Ingredients, equipment, method, notes, rating, favourites, "I cooked this"
 - **YouTube transcript to ingredients**: tap *Get transcript & ingredients*, untick anything wrong, add
+- **Cook with…**: pick 2 or 3 ingredients you have (potato, paneer, rice…) and see recipes that use all of them first, then ones that use some
 - Paste any caption or transcript (Facebook, Instagram, blogs) and extract ingredients from it
 - Method can be pulled from the transcript or description too
 - **Servings**: say how many people a recipe is for, then change it any time; every quantity (including "(240g)" notes) scales
