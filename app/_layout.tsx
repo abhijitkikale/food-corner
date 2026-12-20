@@ -45,7 +45,13 @@ export default function Root() {
   // Web only: a service worker makes the app installable (Chrome / Android "Install app") and lets it open offline.
   useEffect(() => {
     if (Platform.OS === 'web' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/food-corner/sw.js', { scope: '/food-corner/' }).catch(() => {});
+      const hadWorker = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      // A new version took over while the app was open: reload once so the newest screens appear (not on the very first visit).
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadWorker && !reloaded) { reloaded = true; window.location.reload(); }
+      });
+      navigator.serviceWorker.register('/food-corner/sw.js', { scope: '/food-corner/' }).then((reg) => reg.update()).catch(() => {});
     }
   }, []);
   return (
