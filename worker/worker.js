@@ -69,9 +69,12 @@ const VIDEO_HOSTS = /^(?:[\w-]+\.)?(?:facebook\.com|fb\.watch|fb\.me|instagram\.
 const SUPADATA = 'https://api.supadata.ai/v1/transcript';
 
 export function cleanVideoUrl(raw) {
+  raw = String(raw || '').trim();
+  if (raw && !/^[a-z][a-z0-9+.-]*:/i.test(raw)) raw = 'https://' + raw.replace(/^\/+/, ''); // "facebook.com/reel/1" -> https
   let u;
   try { u = new URL(raw); } catch { return null; }
   if (u.protocol !== 'https:' || !VIDEO_HOSTS.test(u.hostname) || raw.length > 600) return null;
+  u.hash = '';
   for (const k of [...u.searchParams.keys()]) if (/^(si|mibextid|igsh|igshid|utm_.*|fbclid|rdid|share_url|__tn__|fs|sns|feature)$/i.test(k)) u.searchParams.delete(k);
   return u.toString();
 }

@@ -3,6 +3,9 @@ export function ytId(u: string): string | null {
   return m ? m[1] : null;
 }
 
+/** "facebook.com/reel/1" pasted without https:// still works. */
+export const withScheme = (u: string): string => { const t = u.trim(); return t && !/^[a-z][a-z0-9+.-]*:/i.test(t) && /^[\w-]+(\.[\w-]+)+\//.test(t) ? 'https://' + t : t; };
+
 export function isHttpUrl(u: string): boolean {
   try {
     const p = new URL(u);
