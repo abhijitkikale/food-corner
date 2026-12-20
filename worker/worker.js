@@ -89,7 +89,7 @@ async function viaSupadata(url, job, env) {
   if (job) {
     if (!/^[\w-]{6,80}$/.test(job)) return json({ error: 'bad job id' }, env, 400);
     const { status, j } = await supa('/' + job, env);
-    if (status >= 400) return json({ error: j.error || 'failed' }, env, 502);
+    if (status >= 400) return json({ error: 'could not fetch transcript' }, env, 502);
     return json({ status: j.status, lang: j.lang || '', transcript: j.status === 'completed' ? textOf(j.content) : '', error: j.status === 'failed' ? 'transcription failed' : undefined }, env);
   }
   const clean = cleanVideoUrl(url);
@@ -107,14 +107,17 @@ export default {
     if (req.method !== 'GET') return json({ error: 'method not allowed' }, env, 405);
     const q = new URL(req.url).searchParams;
     if (q.get('u') || q.get('job')) {
-      // These calls cost credits: when locked to one site, refuse browsers coming from anywhere else.
-      if (env.ALLOWED_ORIGIN && req.headers.get('origin') !== env.ALLOWED_ORIGIN) return json({ error: 'origin not allowed' }, env, 403);
+      // These calls use up transcription credits, so they fail closed: the worker must be locked to one site
+      // (ALLOWED_ORIGIN) and the request must come from it. Never cached.
+      const send = (o, st) => { const r = json(o, env, st); r.headers.set('cache-control', 'no-store'); return r; };
+      if (!env.ALLOWED_ORIGIN || env.ALLOWED_ORIGIN === '*') return send({ error: 'not configured' }, 501);
+      if (req.headers.get('origin') !== env.ALLOWED_ORIGIN) return send({ error: 'origin not allowed' }, 403);
       try {
         const res = await viaSupadata(q.get('u') || '', q.get('job') || '', env);
         res.headers.set('cache-control', 'no-store');
         return res;
       } catch {
-        return json({ error: 'could not fetch transcript' }, env, 502);
+        return send({ error: 'could not fetch transcript' }, 502);
       }
     }
     const id = q.get('v') || '';
